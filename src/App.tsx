@@ -9,6 +9,7 @@ import {Motorcycle3DViewer} from './components/Motorcycle3DViewer';
 import {PartDetailDrawer} from './components/PartDetailDrawer';
 import {ServiceAndHistoryView} from './components/ServiceAndHistoryView';
 import {SymptomPanel} from './components/SymptomPanel';
+import {WorkshopToolsView} from './components/WorkshopToolsView';
 import {
   BIKE_PROFILES,
   getPartsForBike,
@@ -36,6 +37,8 @@ import {
   loadMechanicKnowledge,
   loadOdometer,
   loadServices,
+  loadWorkshopMode,
+  loadWorkshopProgress,
   saveBikeSpec,
   saveBikeType,
   saveGarage,
@@ -43,12 +46,16 @@ import {
   saveMechanicKnowledge,
   saveOdometer,
   saveServices,
+  saveWorkshopMode,
+  saveWorkshopProgress,
+  WorkshopProgressMap,
 } from './utils/storage';
 
 const NAV_ITEMS: Array<{id: AppSection; label: string}> = [
   {id: 'diagnosa', label: 'Diagnosa'},
   {id: 'skema', label: 'Skema Visual'},
   {id: 'ai', label: 'Tanya AI'},
+  {id: 'bengkel', label: 'Bengkel'},
   {id: 'servis', label: 'Servis'},
 ];
 
@@ -79,6 +86,10 @@ export default function App() {
   const [mechanicNotes, setMechanicNotes] = useState<MechanicKnowledgeEntry[]>(() =>
     loadMechanicKnowledge(),
   );
+  const [workshopProgress, setWorkshopProgress] = useState<WorkshopProgressMap>(() =>
+    loadWorkshopProgress(),
+  );
+  const [workshopMode, setWorkshopMode] = useState<boolean>(() => loadWorkshopMode());
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [savedFeedback, setSavedFeedback] = useState(false);
@@ -144,6 +155,14 @@ export default function App() {
   useEffect(() => {
     saveMechanicKnowledge(mechanicNotes);
   }, [mechanicNotes]);
+
+  useEffect(() => {
+    saveWorkshopProgress(workshopProgress);
+  }, [workshopProgress]);
+
+  useEffect(() => {
+    saveWorkshopMode(workshopMode);
+  }, [workshopMode]);
 
   const flashToast = (msg: string) => {
     setToastMessage(msg);
@@ -422,7 +441,11 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col blueprint-subtle-grid text-[#f0f7ff]">
+    <div
+      className={`min-h-screen flex flex-col blueprint-subtle-grid text-[#f0f7ff] ${
+        workshopMode ? 'workshop-mode' : ''
+      }`}
+    >
       {/* Strict 3-Zone Top Bar Contract */}
       <header className="sticky top-0 z-30 h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-8 border-b border-[rgba(148,197,255,0.16)] bg-[#0b192c]/95">
         <a
@@ -510,7 +533,7 @@ export default function App() {
             </div>
           </div>
 
-          {section !== 'servis' && (
+          {section !== 'servis' && section !== 'bengkel' && (
             <div className="inline-flex items-center gap-1 p-1 rounded-lg bg-[#0b192c] border border-[rgba(148,197,255,0.18)]">
               {VISUAL_MODES.map((mode) => {
                 const Icon = mode.icon;
@@ -657,6 +680,22 @@ export default function App() {
               {renderActiveViewer()}
             </div>
           </div>
+        )}
+
+        {section === 'bengkel' && (
+          <WorkshopToolsView
+            bikeType={bikeType}
+            bikeSpec={bikeSpec}
+            progress={workshopProgress}
+            onChangeProgress={setWorkshopProgress}
+            workshopMode={workshopMode}
+            onToggleWorkshopMode={() => setWorkshopMode((v) => !v)}
+            onLocatePart={(partId) => {
+              setSelectedPartId(partId);
+              setVisualMode('xray2d');
+              setSection('diagnosa');
+            }}
+          />
         )}
 
         {section === 'servis' && (

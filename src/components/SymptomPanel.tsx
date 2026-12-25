@@ -1,7 +1,8 @@
 import {useMemo, useState} from 'react';
 import {AlertTriangle, Check, ChevronRight, RotateCcw, Search, ShieldAlert} from 'lucide-react';
 import {SEVERITY_META} from '../data/motorcycleCatalog';
-import {RankedFault, SymptomItem} from '../types';
+import {RIDING_CONDITIONS, SYMPTOM_CONDITIONS} from '../data/workshopData';
+import {RankedFault, RidingCondition, SymptomItem} from '../types';
 
 interface SymptomPanelProps {
   symptoms: SymptomItem[];
@@ -26,6 +27,7 @@ export function SymptomPanel({
 }: SymptomPanelProps) {
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState<string>('Semua');
+  const [activeCondition, setActiveCondition] = useState<RidingCondition>('all');
 
   const categories = useMemo(() => {
     const unique = Array.from(new Set(symptoms.map((s) => s.category)));
@@ -36,11 +38,13 @@ export function SymptomPanel({
     const q = search.trim().toLowerCase();
     return symptoms.filter((s) => {
       const catOk = activeCategory === 'Semua' || s.category === activeCategory;
+      const condList = SYMPTOM_CONDITIONS[s.id] ?? [];
+      const condOk = activeCondition === 'all' || condList.includes(activeCondition);
       const textOk =
         !q || s.label.toLowerCase().includes(q) || s.hint.toLowerCase().includes(q);
-      return catOk && textOk;
+      return catOk && condOk && textOk;
     });
-  }, [symptoms, search, activeCategory]);
+  }, [symptoms, search, activeCategory, activeCondition]);
 
   return (
     <div className="flex flex-col h-full">
@@ -89,6 +93,26 @@ export function SymptomPanel({
               }`}
             >
               {cat}
+            </button>
+          ))}
+        </div>
+
+        {/* Filter Kondisi Uji Jalan */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 blueprint-scroll">
+          <span className="text-[10px] font-mono uppercase tracking-wider text-[#7fa9cc] shrink-0 pr-1">
+            Uji Jalan:
+          </span>
+          {RIDING_CONDITIONS.map((cond) => (
+            <button
+              key={cond.id}
+              onClick={() => setActiveCondition(cond.id)}
+              className={`px-2 py-0.5 text-[10px] font-medium rounded border transition-colors whitespace-nowrap shrink-0 ${
+                activeCondition === cond.id
+                  ? 'border-[#f59e0b]/70 bg-[#f59e0b]/20 text-[#fcd34d]'
+                  : 'border-[rgba(148,197,255,0.16)] bg-transparent text-[#9bc4e2] hover:text-[#f0f7ff]'
+              }`}
+            >
+              {cond.label}
             </button>
           ))}
         </div>

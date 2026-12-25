@@ -242,6 +242,21 @@
   background: rgba(56, 189, 248, 0.45);
 }
 
+/* High-contrast Mode Bengkel readability & touch targets */
+.workshop-mode {
+  font-size: 108%;
+}
+.workshop-mode button,
+.workshop-mode select,
+.workshop-mode input {
+  min-height: 40px;
+}
+.workshop-mode .border-\[rgba\(148\,197\,255\,0\.14\)\],
+.workshop-mode .border-\[rgba\(148\,197\,255\,0\.16\)\],
+.workshop-mode .border-\[rgba\(148\,197\,255\,0\.18\)\] {
+  border-color: rgba(125, 211, 252, 0.42);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-flow-dash,
   .animate-fault-ring,

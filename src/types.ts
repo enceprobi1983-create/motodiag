@@ -4,7 +4,20 @@ export type VisualMode = 'xray2d' | 'model3d' | 'cutaway';
 
 export type CutawaySystem = 'engine' | 'electrical' | 'transmission' | 'brakes';
 
-export type AppSection = 'diagnosa' | 'skema' | 'ai' | 'servis';
+export type AppSection = 'diagnosa' | 'skema' | 'ai' | 'bengkel' | 'servis';
+
+export type WorkshopTab = 'kelistrikan' | 'mil' | 'kalkulator' | 'checklist';
+
+export type MotoBrandKey = 'honda' | 'yamaha' | 'suzuki' | 'kawasaki';
+
+export type RidingCondition =
+  | 'all'
+  | 'dingin'
+  | 'langsam'
+  | 'tarikan_awal'
+  | 'kecepatan_tinggi'
+  | 'menanjak'
+  | 'pengereman';
 
 export type SeverityLevel = 'low' | 'medium' | 'high';
 

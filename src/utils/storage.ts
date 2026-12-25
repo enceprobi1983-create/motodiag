@@ -15,6 +15,8 @@ const KEYS = {
   bikeSpec: 'motoskema_bike_spec_v1',
   garage: 'motoskema_garage_v1',
   mechanicKb: 'motoskema_mechanic_kb_v1',
+  workshopProgress: 'motoskema_workshop_progress_v1',
+  workshopMode: 'motoskema_workshop_mode_v1',
 };
 
 export function loadBikeType(): BikeType {
@@ -172,6 +174,43 @@ export function loadMechanicKnowledge(): MechanicKnowledgeEntry[] {
 export function saveMechanicKnowledge(entries: MechanicKnowledgeEntry[]): void {
   try {
     localStorage.setItem(KEYS.mechanicKb, JSON.stringify(entries.slice(0, 100)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export type WorkshopProgressMap = Record<string, boolean[]>;
+
+export function loadWorkshopProgress(): WorkshopProgressMap {
+  try {
+    const raw = localStorage.getItem(KEYS.workshopProgress);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as WorkshopProgressMap) : {};
+  } catch {
+    return {};
+  }
+}
+
+export function saveWorkshopProgress(progress: WorkshopProgressMap): void {
+  try {
+    localStorage.setItem(KEYS.workshopProgress, JSON.stringify(progress));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadWorkshopMode(): boolean {
+  try {
+    return localStorage.getItem(KEYS.workshopMode) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveWorkshopMode(enabled: boolean): void {
+  try {
+    localStorage.setItem(KEYS.workshopMode, enabled ? '1' : '0');
   } catch {
     // ignore storage errors
   }
