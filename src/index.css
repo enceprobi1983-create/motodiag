@@ -1,0 +1,161 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Barlow Condensed", sans-serif;
+  --font-sans: "Plus Jakarta Sans", sans-serif;
+  --font-mono: "IBM Plex Mono", monospace;
+
+  --color-blueprint-canvas: #0b192c;
+  --color-blueprint-surface: #10243e;
+  --color-blueprint-panel: #163254;
+  --color-blueprint-line: rgba(148, 197, 255, 0.16);
+  --color-blueprint-ink: #f0f7ff;
+  --color-blueprint-muted: #9bc4e2;
+  --color-blueprint-cyan: #38bdf8;
+  --color-blueprint-amber: #f59e0b;
+  --color-blueprint-coral: #ef4444;
+  --color-blueprint-emerald: #22c55e;
+}
+
+@layer base {
+  html,
+  body {
+    background-color: #0b192c;
+    color: #f0f7ff;
+    font-family: "Plus Jakarta Sans", sans-serif;
+    letter-spacing: 0.008em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    outline-color: #38bdf8;
+  }
+}
+
+.blueprint-grid {
+  background-color: #0b192c;
+  background-image:
+    linear-gradient(to right, rgba(125, 196, 255, 0.075) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(125, 196, 255, 0.075) 1px, transparent 1px),
+    linear-gradient(to right, rgba(125, 196, 255, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(125, 196, 255, 0.03) 1px, transparent 1px);
+  background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+}
+
+.blueprint-subtle-grid {
+  background-color: #0d1f36;
+  background-image:
+    linear-gradient(to right, rgba(125, 196, 255, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(125, 196, 255, 0.055) 1px, transparent 1px);
+  background-size: 32px 32px;
+}
+
+@keyframes flow-dash {
+  from {
+    stroke-dashoffset: 36;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes fault-ring {
+  0% {
+    transform: scale(0.85);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes spark-flash {
+  0%,
+  72%,
+  100% {
+    opacity: 0.15;
+    transform: scale(0.8);
+  }
+  78%,
+  84% {
+    opacity: 1;
+    transform: scale(1.3);
+  }
+}
+
+@keyframes piston-bob {
+  0%,
+  100% {
+    transform: translateY(-6px);
+  }
+  50% {
+    transform: translateY(10px);
+  }
+}
+
+@keyframes wheel-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.animate-flow-dash {
+  animation: flow-dash 1.3s linear infinite;
+}
+
+.animate-fault-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: fault-ring 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.animate-spark-flash {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: spark-flash 1.1s ease-in-out infinite;
+}
+
+.animate-piston-bob {
+  animation: piston-bob 0.95s ease-in-out infinite;
+}
+
+.animate-wheel-spin {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: wheel-spin 4s linear infinite;
+}
+
+/* Custom subtle scrollbars for blueprint panels */
+.blueprint-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.blueprint-scroll::-webkit-scrollbar-track {
+  background: rgba(11, 25, 44, 0.4);
+}
+.blueprint-scroll::-webkit-scrollbar-thumb {
+  background: rgba(148, 197, 255, 0.22);
+  border-radius: 3px;
+}
+.blueprint-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.45);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-flow-dash,
+  .animate-fault-ring,
+  .animate-spark-flash,
+  .animate-piston-bob,
+  .animate-wheel-spin {
+    animation: none;
+  }
+}

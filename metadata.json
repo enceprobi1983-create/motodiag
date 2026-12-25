@@ -1,0 +1,6 @@
+{
+  "name": "MotoSkema",
+  "description": "Aplikasi diagnosa masalah kerusakan sepeda motor (Matic, Bebek, Sport) dengan visualisasi interaktif 2D X-Ray, Model 3D, cutaway sistem, panduan perbaikan, konsultasi AI, serta riwayat dan daftar cek servis berkala.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

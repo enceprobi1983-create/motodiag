@@ -1,0 +1,85 @@
+import {DEFAULT_SERVICE_ITEMS} from '../data/motorcycleCatalog';
+import {BikeType, DiagnosisRecord, ServiceItem} from '../types';
+
+const KEYS = {
+  history: 'motoskema_history_v1',
+  services: 'motoskema_services_v1',
+  odometer: 'motoskema_odometer_v1',
+  bikeType: 'motoskema_bike_type_v1',
+};
+
+export function loadBikeType(): BikeType {
+  try {
+    const raw = localStorage.getItem(KEYS.bikeType);
+    if (raw === 'matic' || raw === 'bebek' || raw === 'sport') return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return 'matic';
+}
+
+export function saveBikeType(bikeType: BikeType): void {
+  try {
+    localStorage.setItem(KEYS.bikeType, bikeType);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadOdometer(): number {
+  try {
+    const raw = localStorage.getItem(KEYS.odometer);
+    const num = Number(raw);
+    if (Number.isFinite(num) && num >= 0 && num <= 999999) return Math.round(num);
+  } catch {
+    // ignore storage errors
+  }
+  return 12400;
+}
+
+export function saveOdometer(km: number): void {
+  try {
+    localStorage.setItem(KEYS.odometer, String(Math.max(0, Math.round(km))));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadHistory(): DiagnosisRecord[] {
+  try {
+    const raw = localStorage.getItem(KEYS.history);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveHistory(records: DiagnosisRecord[]): void {
+  try {
+    localStorage.setItem(KEYS.history, JSON.stringify(records.slice(0, 60)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadServices(): ServiceItem[] {
+  try {
+    const raw = localStorage.getItem(KEYS.services);
+    if (!raw) return DEFAULT_SERVICE_ITEMS;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_SERVICE_ITEMS;
+    return parsed;
+  } catch {
+    return DEFAULT_SERVICE_ITEMS;
+  }
+}
+
+export function saveServices(items: ServiceItem[]): void {
+  try {
+    localStorage.setItem(KEYS.services, JSON.stringify(items));
+  } catch {
+    // ignore storage errors
+  }
+}
