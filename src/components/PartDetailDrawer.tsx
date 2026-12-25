@@ -3,19 +3,31 @@ import {
   AlertTriangle,
   ArrowLeft,
   BookmarkCheck,
+  BrainCircuit,
   Check,
   Layers,
   Loader2,
+  Plus,
   ShieldAlert,
   Wrench,
 } from 'lucide-react';
 import {BIKE_PROFILES, SEVERITY_META} from '../data/motorcycleCatalog';
-import {BikeSpecProfile, BikeType, ComponentPart, CutawaySystem, RepairGuideResponse} from '../types';
+import {
+  BikeSpecProfile,
+  BikeType,
+  ComponentPart,
+  CutawaySystem,
+  MechanicKnowledgeEntry,
+  RepairGuideResponse,
+} from '../types';
+import {PartMechanismDiagram} from './PartMechanismDiagram';
 
 interface PartDetailDrawerProps {
   part: ComponentPart;
   bikeType: BikeType;
   bikeSpec: BikeSpecProfile | null;
+  mechanicNotes: MechanicKnowledgeEntry[];
+  onAddMechanicNote: (entry: MechanicKnowledgeEntry) => void;
   activeSymptomLabels: string[];
   onBack: () => void;
   onOpenCutaway: (system: CutawaySystem) => void;
@@ -28,6 +40,8 @@ export function PartDetailDrawer({
   part,
   bikeType,
   bikeSpec,
+  mechanicNotes,
+  onAddMechanicNote,
   activeSymptomLabels,
   onBack,
   onOpenCutaway,
@@ -41,6 +55,10 @@ export function PartDetailDrawer({
   const [aiGuide, setAiGuide] = useState<RepairGuideResponse | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState<string | null>(null);
+  const [showNoteForm, setShowNoteForm] = useState(false);
+  const [noteSymptom, setNoteSymptom] = useState('');
+  const [noteSolution, setNoteSolution] = useState('');
+  const [noteAuthor, setNoteAuthor] = useState('');
 
   const sev = SEVERITY_META[part.severityDefault];
   const SevIcon = part.severityDefault === 'high' ? ShieldAlert : AlertTriangle;
@@ -72,6 +90,7 @@ export function PartDetailDrawer({
         body: JSON.stringify({
           bikeType,
           bikeProfile: bikeSpec ?? undefined,
+          mechanicNotes: mechanicNotes.slice(0, 8),
           partId: part.id,
           partName: part.name,
           specNote: part.specNote,
@@ -188,6 +207,106 @@ export function PartDetailDrawer({
           <h3 className="text-xs font-semibold text-[#f0f7ff]">Fungsi Utama</h3>
           <p className="text-[#c5def0] leading-relaxed">{part.functionSummary}</p>
           <p className="font-mono text-[11px] text-[#7dd3fc] pt-0.5">Acuan teknis: {part.specNote}</p>
+        </section>
+
+        {/* Detailed Interactive Mechanism & Fault Point Animation */}
+        <PartMechanismDiagram part={part} />
+
+        {/* Real Mechanic Field Notes for This Component */}
+        <section className="p-3 rounded-lg border border-[rgba(148,197,255,0.18)] bg-[#0b192c] space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-xs font-semibold text-[#f0f7ff] inline-flex items-center gap-1.5">
+              <BrainCircuit className="w-3.5 h-3.5 text-[#38bdf8]" />
+              Ingatan Mekanik ({mechanicNotes.filter((n) => n.partId === part.id).length})
+            </h3>
+            <button
+              type="button"
+              onClick={() => setShowNoteForm((v) => !v)}
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-[#7dd3fc] hover:text-[#f0f7ff]"
+            >
+              <Plus className="w-3 h-3" />
+              {showNoteForm ? 'Tutup' : 'Catat Solusi'}
+            </button>
+          </div>
+
+          {showNoteForm && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!noteSymptom.trim() || !noteSolution.trim()) return;
+                onAddMechanicNote({
+                  id: `mk_${Date.now()}`,
+                  createdAt: new Date().toISOString(),
+                  bikeType,
+                  bikeLabel: bikeSpec
+                    ? `${bikeSpec.brand} ${bikeSpec.model}`
+                    : BIKE_PROFILES[bikeType].label,
+                  partId: part.id,
+                  symptom: noteSymptom.trim().slice(0, 200),
+                  rootCause: '',
+                  solution: noteSolution.trim().slice(0, 320),
+                  mechanicName: noteAuthor.trim().slice(0, 60) || 'Mekanik Bengkel',
+                });
+                setNoteSymptom('');
+                setNoteSolution('');
+                setShowNoteForm(false);
+              }}
+              className="space-y-2 pt-1"
+            >
+              <input
+                type="text"
+                required
+                value={noteSymptom}
+                onChange={(e) => setNoteSymptom(e.target.value)}
+                placeholder="Gejala yang ditemui di lapangan…"
+                className="w-full px-2.5 py-1.5 text-[11px] rounded bg-[#10243e] border border-[rgba(148,197,255,0.22)] text-[#f0f7ff] focus:border-[#38bdf8] focus:outline-none"
+              />
+              <textarea
+                required
+                rows={2}
+                value={noteSolution}
+                onChange={(e) => setNoteSolution(e.target.value)}
+                placeholder="Solusi nyata yang terbukti berhasil…"
+                className="w-full px-2.5 py-1.5 text-[11px] rounded bg-[#10243e] border border-[rgba(148,197,255,0.22)] text-[#f0f7ff] focus:border-[#38bdf8] focus:outline-none"
+              />
+              <input
+                type="text"
+                value={noteAuthor}
+                onChange={(e) => setNoteAuthor(e.target.value)}
+                placeholder="Nama mekanik / bengkel (opsional)"
+                className="w-full px-2.5 py-1.5 text-[11px] rounded bg-[#10243e] border border-[rgba(148,197,255,0.22)] text-[#f0f7ff] focus:border-[#38bdf8] focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="w-full px-3 py-1.5 text-[11px] font-semibold rounded bg-[#22c55e] text-[#052e16] hover:bg-[#4ade80] transition-colors"
+              >
+                Simpan ke Ingatan AI
+              </button>
+            </form>
+          )}
+
+          {mechanicNotes.filter((n) => n.partId === part.id).length > 0 ? (
+            <div className="space-y-2">
+              {mechanicNotes
+                .filter((n) => n.partId === part.id)
+                .slice(0, 3)
+                .map((note) => (
+                  <div key={note.id} className="p-2 rounded border border-[rgba(148,197,255,0.12)] bg-[#10243e] space-y-0.5 text-[11px]">
+                    <div className="font-semibold text-[#f0f7ff]">{note.symptom}</div>
+                    <div className="text-[#6ee7b7] leading-snug">{note.solution}</div>
+                    <div className="text-[10px] font-mono text-[#8ab4d6]">
+                      {note.bikeLabel} · {note.mechanicName}
+                    </div>
+                  </div>
+                ))}
+            </div>
+          ) : (
+            !showNoteForm && (
+              <p className="text-[11px] text-[#8ab4d6]">
+                Belum ada catatan khusus mekanik untuk komponen ini. Tambahkan solusi nyata agar AI mengingatnya.
+              </p>
+            )
+          )}
         </section>
 
         {/* Tailored Step-by-Step Repair Guide Generator (Gemini) */}

@@ -24,6 +24,7 @@ import {
   ComponentPart,
   CutawaySystem,
   DiagnosisRecord,
+  MechanicKnowledgeEntry,
   ServiceItem,
   VisualMode,
 } from './types';
@@ -32,12 +33,14 @@ import {
   loadBikeType,
   loadGarage,
   loadHistory,
+  loadMechanicKnowledge,
   loadOdometer,
   loadServices,
   saveBikeSpec,
   saveBikeType,
   saveGarage,
   saveHistory,
+  saveMechanicKnowledge,
   saveOdometer,
   saveServices,
 } from './utils/storage';
@@ -73,6 +76,9 @@ export default function App() {
   const [odometer, setOdometer] = useState<number>(() => loadOdometer());
   const [serviceItems, setServiceItems] = useState<ServiceItem[]>(() => loadServices());
   const [history, setHistory] = useState<DiagnosisRecord[]>(() => loadHistory());
+  const [mechanicNotes, setMechanicNotes] = useState<MechanicKnowledgeEntry[]>(() =>
+    loadMechanicKnowledge(),
+  );
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [savedFeedback, setSavedFeedback] = useState(false);
@@ -134,6 +140,10 @@ export default function App() {
   useEffect(() => {
     saveHistory(history);
   }, [history]);
+
+  useEffect(() => {
+    saveMechanicKnowledge(mechanicNotes);
+  }, [mechanicNotes]);
 
   const flashToast = (msg: string) => {
     setToastMessage(msg);
@@ -350,6 +360,15 @@ export default function App() {
     setHistory((prev) => prev.filter((rec) => rec.id !== id));
   };
 
+  const handleAddMechanicNote = (entry: MechanicKnowledgeEntry) => {
+    setMechanicNotes((prev) => [entry, ...prev].slice(0, 100));
+    flashToast('Solusi mekanik disimpan ke ingatan AI');
+  };
+
+  const handleDeleteMechanicNote = (id: string) => {
+    setMechanicNotes((prev) => prev.filter((e) => e.id !== id));
+  };
+
   const handleOpenPartsInVisual = (partIds: string[], recBike: BikeType) => {
     setBikeType(recBike);
     if (partIds[0]) setSelectedPartId(partIds[0]);
@@ -549,6 +568,8 @@ export default function App() {
                   }}
                   onSaveRecord={handleSavePartRecord}
                   savedFeedback={savedFeedback}
+                  mechanicNotes={mechanicNotes}
+                  onAddMechanicNote={handleAddMechanicNote}
                 />
               ) : (
                 <SymptomPanel
@@ -628,6 +649,7 @@ export default function App() {
                 }}
                 onSaveAiRecord={handleSaveAiRecord}
                 savedFeedback={savedFeedback}
+                mechanicNotes={mechanicNotes}
               />
             </aside>
 
@@ -640,6 +662,7 @@ export default function App() {
         {section === 'servis' && (
           <ServiceAndHistoryView
             bikeType={bikeType}
+            bikeSpec={bikeSpec}
             odometer={odometer}
             onChangeOdometer={setOdometer}
             serviceItems={serviceItems}
@@ -649,6 +672,9 @@ export default function App() {
             onToggleRecordStatus={handleToggleRecordStatus}
             onDeleteRecord={handleDeleteRecord}
             onOpenPartsInVisual={handleOpenPartsInVisual}
+            mechanicNotes={mechanicNotes}
+            onAddMechanicNote={handleAddMechanicNote}
+            onDeleteMechanicNote={handleDeleteMechanicNote}
           />
         )}
       </main>
@@ -668,6 +694,7 @@ export default function App() {
         selectedPart={selectedPart}
         activeSymptomLabels={activeSymptomLabels}
         odometer={odometer}
+        mechanicNotes={mechanicNotes}
         onLocatePart={(partId, recSystem) => {
           setSelectedPartId(partId);
           if (recSystem) setCutawaySystem(recSystem);

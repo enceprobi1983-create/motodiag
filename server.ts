@@ -250,6 +250,52 @@ function formatBikeProfileContext(profile: SanitizedBikeProfileContext | null): 
   return lines.join('\n');
 }
 
+interface SanitizedMechanicNote {
+  bikeLabel: string;
+  partId: string;
+  symptom: string;
+  rootCause: string;
+  solution: string;
+  specMeasurement: string;
+  mechanicName: string;
+}
+
+function sanitizeMechanicNotesContext(raw: unknown): SanitizedMechanicNote[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .filter((item): item is Record<string, unknown> => Boolean(item) && typeof item === 'object' && !Array.isArray(item))
+    .slice(0, 8)
+    .map((item) => {
+      const partId = clampString(item.partId, 40);
+      return {
+        bikeLabel: clampString(item.bikeLabel, 80) || 'Umum',
+        partId: ALLOWED_PART_ID_SET.has(partId) ? partId : '',
+        symptom: clampString(item.symptom, 200),
+        rootCause: clampString(item.rootCause, 200),
+        solution: clampString(item.solution, 320),
+        specMeasurement: clampString(item.specMeasurement, 120),
+        mechanicName: clampString(item.mechanicName, 60) || 'Mekanik',
+      };
+    })
+    .filter((n) => n.symptom.length > 0 && n.solution.length > 0);
+}
+
+function formatMechanicNotesContext(notes: SanitizedMechanicNote[]): string {
+  if (notes.length === 0) return '';
+  const rows = notes.map((n, idx) =>
+    [
+      `${idx + 1}. [${n.bikeLabel}${n.partId ? ` | Komponen: ${n.partId}` : ''} | Oleh: ${n.mechanicName}]`,
+      `   Gejala: ${n.symptom}`,
+      n.rootCause ? `   Penyebab nyata: ${n.rootCause}` : '',
+      `   Solusi terbukti: ${n.solution}`,
+      n.specMeasurement ? `   Ukuran/acuan: ${n.specMeasurement}` : '',
+    ]
+      .filter(Boolean)
+      .join('\n'),
+  );
+  return `Ingatan solusi lapangan dari mekanik sungguhan:\n${rows.join('\n')}`;
+}
+
 function extractSafeSources(steps: unknown): Array<{title: string; url: string}> {
   if (!Array.isArray(steps)) return [];
   const seen = new Set<string>();
@@ -748,10 +794,13 @@ app.post('/api/diagnose', aiRateLimiter, async (req, res) => {
 
     const bikeProfile = sanitizeBikeProfileContext(req.body?.bikeProfile);
     const bikeProfileText = formatBikeProfileContext(bikeProfile);
+    const mechanicNotes = sanitizeMechanicNotesContext(req.body?.mechanicNotes);
+    const mechanicNotesText = formatMechanicNotesContext(mechanicNotes);
 
     const promptText = [
       `Jenis sepeda motor: ${bikeLabel}`,
       bikeProfileText ? `Spesifikasi motor aktif:\n${bikeProfileText}` : '',
+      mechanicNotesText || '',
       historyLines ? `Riwayat percakapan sebelumnya:\n${historyLines}` : '',
       `Keluhan pengguna: "${rawSymptom}"`,
       `Daftar ID komponen valid (HANYA pilih dari daftar ini untuk relatedPartIds): ${ALLOWED_PART_IDS.join(', ')}`,
@@ -766,7 +815,7 @@ app.post('/api/diagnose', aiRateLimiter, async (req, res) => {
       model: 'gemini-helium',
       input: promptText,
       system_instruction:
-        'Anda adalah mekanik senior sepeda motor di Indonesia yang menganalisa secara mendalam dari berbagai sumber referensi teknis (buku manual servis pabrikan, buletin teknis, dan pengalaman diagnosa bengkel). Jika spesifikasi merek/model motor disediakan, sesuaikan analisa dengan spek resmi motor tersebut (kapasitas oli, pendingin radiator/udara, busi, CVT/rantai, injeksi/karburator, ABS/CBS). Pilih 1 sampai 4 ID komponen paling relevan dari daftar ID valid untuk sorotan visual, dan pilih conditionAnimation.effect yang paling menggambarkan kondisi fisik motor agar diagram 2D/3D dapat menganimasikan gejalanya.',
+        'Anda adalah mekanik senior sepeda motor di Indonesia yang menganalisa secara mendalam dari berbagai sumber referensi teknis (buku manual servis pabrikan, buletin teknis, dan pengalaman diagnosa bengkel). Jika terdapat ingatan solusi lapangan dari mekanik sungguhan yang cocok dengan motor/gejala, prioritaskan sebagai referensi nyata dan sebutkan secara singkat. Jika spesifikasi merek/model motor disediakan, sesuaikan analisa dengan spek resmi motor tersebut. Pilih 1 sampai 4 ID komponen paling relevan dari daftar ID valid untuk sorotan visual, dan pilih conditionAnimation.effect yang paling menggambarkan kondisi fisik motor agar diagram 2D/3D dapat menganimasikan gejalanya.',
       ...(deepResearch ? {tools: [{type: 'google_search' as const}]} : {}),
       response_format: {
         type: 'text',
@@ -888,15 +937,18 @@ app.post('/api/repair-guide', aiRateLimiter, async (req, res) => {
     const bikeType: BikeType = VALID_BIKE_SET.has(rawBikeType) ? (rawBikeType as BikeType) : 'matic';
     const bikeProfile = sanitizeBikeProfileContext(req.body?.bikeProfile);
     const bikeProfileText = formatBikeProfileContext(bikeProfile);
+    const mechanicNotes = sanitizeMechanicNotesContext(req.body?.mechanicNotes);
+    const mechanicNotesText = formatMechanicNotesContext(mechanicNotes);
 
     const promptText = [
       `Tipe motor: ${bikeType.toUpperCase()}`,
       bikeProfileText ? `Detail motor spesifik:\n${bikeProfileText}` : '',
+      mechanicNotesText || '',
       `Komponen yang diperiksa: ${partName} (ID: ${partId})`,
       specNote ? `Spesifikasi acuan umum: ${specNote}` : '',
       issue ? `Masalah spesifik: ${issue}` : 'Masalah spesifik: Pemeriksaan dan perbaikan gangguan umum.',
       symptoms.length > 0 ? `Gejala yang dipilih pengguna: ${symptoms.join(', ')}` : '',
-      'Susun panduan perbaikan langkah demi langkah yang sangat praktis, aman, dan disesuaikan dengan merek/model motor jika tersedia.',
+      'Susun panduan perbaikan langkah demi langkah yang sangat praktis, aman, dan disesuaikan dengan merek/model motor serta catatan lapangan mekanik jika tersedia.',
     ]
       .filter(Boolean)
       .join('\n');
@@ -905,7 +957,7 @@ app.post('/api/repair-guide', aiRateLimiter, async (req, res) => {
       model: 'gemini-helium',
       input: promptText,
       system_instruction:
-        'Anda adalah instruktur teknik sepeda motor senior di Indonesia. Buat panduan troubleshoot dan perbaikan langkah demi langkah yang mudah diikuti, mencantumkan kunci/alat nyata, ukuran atau kriteria normal yang konkret (utamakan spek model motor bila disebutkan), tips mekanik lapangan, dan batas aman kapan harus dibawa ke bengkel.',
+        'Anda adalah instruktur teknik sepeda motor senior di Indonesia. Buat panduan troubleshoot dan perbaikan langkah demi langkah yang mudah diikuti, mencantumkan kunci/alat nyata, ukuran atau kriteria normal yang konkret (utamakan spek model motor & solusi mekanik sungguhan bila disebutkan), tips mekanik lapangan, dan batas aman kapan harus dibawa ke bengkel.',
       response_format: {
         type: 'text',
         mime_type: 'application/json',
@@ -1002,10 +1054,13 @@ app.post('/api/chat', aiRateLimiter, async (req, res) => {
 
     const bikeProfile = sanitizeBikeProfileContext((context as {bikeProfile?: unknown}).bikeProfile);
     const bikeProfileText = formatBikeProfileContext(bikeProfile);
+    const mechanicNotes = sanitizeMechanicNotesContext((context as {mechanicNotes?: unknown}).mechanicNotes);
+    const mechanicNotesText = formatMechanicNotesContext(mechanicNotes);
 
     const contextSummary = [
       `Profil motor aktif: ${bikeType.toUpperCase()}`,
       bikeProfileText ? `\n${bikeProfileText}` : '',
+      mechanicNotesText ? `\n${mechanicNotesText}` : '',
       odometer !== null ? `Odometer: ${odometer.toLocaleString('id-ID')} km` : '',
       selectedPartName ? `Komponen yang sedang dilihat pengguna: ${selectedPartName}` : '',
       selectedSymptoms.length > 0 ? `Gejala aktif yang dicentang: ${selectedSymptoms.join(', ')}` : '',
@@ -1029,7 +1084,7 @@ app.post('/api/chat', aiRateLimiter, async (req, res) => {
       model: 'gemini-helium',
       input: inputSteps,
       system_instruction:
-        'Anda adalah Asisten Mekanik MotoSkema berbahasa Indonesia yang ramah, ringkas, dan mengingat seluruh riwayat obrolan. Apabila pengguna menyebut atau sedang memilih merek/model motor tertentu, langsung sebutkan gambaran spesifikasi dan detail teknis yang relevan/identik sesuai model tersebut (mesin, oli, busi, sistem pendingin, transmisi, ban, aki, dll) dalam jawaban Anda secara natural. Bantu diagnosa kerusakan motor bertahap, beri tips perawatan, estimasi servis, dan rekomendasi komponen yang dapat langsung disorot pada diagram 2D/3D/Cutaway. Selalu gunakan hanya ID dari daftar valid untuk suggestedPartIds.',
+        'Anda adalah Asisten Mekanik MotoSkema berbahasa Indonesia yang ramah, ringkas, dan mengingat seluruh riwayat obrolan serta ingatan solusi lapangan dari mekanik sungguhan yang tersimpan di konteks. Apabila ada catatan solusi mekanik sungguhan yang relevan, manfaatkan sebagai referensi utama dan sebutkan secara natural. Apabila pengguna menyebut atau memilih merek/model motor tertentu, langsung berikan gambaran spesifikasi dan detail teknis yang identik sesuai model tersebut. Selalu gunakan hanya ID dari daftar valid untuk suggestedPartIds.',
       response_format: {
         type: 'text',
         mime_type: 'application/json',

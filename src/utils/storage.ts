@@ -1,5 +1,11 @@
 import {DEFAULT_SERVICE_ITEMS} from '../data/motorcycleCatalog';
-import {BikeSpecProfile, BikeType, DiagnosisRecord, ServiceItem} from '../types';
+import {
+  BikeSpecProfile,
+  BikeType,
+  DiagnosisRecord,
+  MechanicKnowledgeEntry,
+  ServiceItem,
+} from '../types';
 
 const KEYS = {
   history: 'motoskema_history_v1',
@@ -8,6 +14,7 @@ const KEYS = {
   bikeType: 'motoskema_bike_type_v1',
   bikeSpec: 'motoskema_bike_spec_v1',
   garage: 'motoskema_garage_v1',
+  mechanicKb: 'motoskema_mechanic_kb_v1',
 };
 
 export function loadBikeType(): BikeType {
@@ -142,5 +149,33 @@ export function saveGarage(items: BikeSpecProfile[]): void {
     // ignore storage errors
   }
 }
+
+export function loadMechanicKnowledge(): MechanicKnowledgeEntry[] {
+  try {
+    const raw = localStorage.getItem(KEYS.mechanicKb);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is MechanicKnowledgeEntry =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof item.id === 'string' &&
+        typeof item.symptom === 'string' &&
+        typeof item.solution === 'string',
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveMechanicKnowledge(entries: MechanicKnowledgeEntry[]): void {
+  try {
+    localStorage.setItem(KEYS.mechanicKb, JSON.stringify(entries.slice(0, 100)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
 
 

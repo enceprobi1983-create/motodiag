@@ -216,3 +216,17 @@ export interface BikeSpecProfile {
   sources: BikeSpecSource[];
   fetchedAt: string;
 }
+
+export interface MechanicKnowledgeEntry {
+  id: string;
+  createdAt: string;
+  bikeType: BikeType;
+  bikeLabel: string;
+  partId: string;
+  symptom: string;
+  rootCause: string;
+  solution: string;
+  specMeasurement?: string;
+  mechanicName: string;
+}
+

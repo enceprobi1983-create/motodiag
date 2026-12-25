@@ -12,11 +12,18 @@ import {
   ShieldAlert,
 } from 'lucide-react';
 import {BIKE_PROFILES, PART_BY_ID, SEVERITY_META} from '../data/motorcycleCatalog';
-import {AiDiagnosisResult, BikeSpecProfile, BikeType, CutawaySystem} from '../types';
+import {
+  AiDiagnosisResult,
+  BikeSpecProfile,
+  BikeType,
+  CutawaySystem,
+  MechanicKnowledgeEntry,
+} from '../types';
 
 interface AiDiagnosePanelProps {
   bikeType: BikeType;
   bikeSpec: BikeSpecProfile | null;
+  mechanicNotes?: MechanicKnowledgeEntry[];
   pendingQuery?: string | null;
   onClearPendingQuery?: () => void;
   result: AiDiagnosisResult | null;
@@ -58,6 +65,7 @@ function isSafeUrl(raw: string): boolean {
 export function AiDiagnosePanel({
   bikeType,
   bikeSpec,
+  mechanicNotes,
   pendingQuery,
   onClearPendingQuery,
   result,
@@ -93,6 +101,7 @@ export function AiDiagnosePanel({
           symptom: trimmed,
           bikeType,
           bikeProfile: bikeSpec ?? undefined,
+          mechanicNotes: mechanicNotes ? mechanicNotes.slice(0, 8) : undefined,
           history: historyTurns,
           deepResearch,
         }),

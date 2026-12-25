@@ -9,10 +9,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import {BIKE_PROFILES, PART_BY_ID, SEVERITY_META} from '../data/motorcycleCatalog';
-import {BikeType, DiagnosisRecord, ServiceItem} from '../types';
+import {BikeSpecProfile, BikeType, DiagnosisRecord, MechanicKnowledgeEntry, ServiceItem} from '../types';
+import {MechanicMemoryPanel} from './MechanicMemoryPanel';
 
 interface ServiceAndHistoryViewProps {
   bikeType: BikeType;
+  bikeSpec: BikeSpecProfile | null;
   odometer: number;
   onChangeOdometer: (km: number) => void;
   serviceItems: ServiceItem[];
@@ -22,10 +24,14 @@ interface ServiceAndHistoryViewProps {
   onToggleRecordStatus: (id: string) => void;
   onDeleteRecord: (id: string) => void;
   onOpenPartsInVisual: (partIds: string[], bikeType: BikeType) => void;
+  mechanicNotes: MechanicKnowledgeEntry[];
+  onAddMechanicNote: (entry: MechanicKnowledgeEntry) => void;
+  onDeleteMechanicNote: (id: string) => void;
 }
 
 export function ServiceAndHistoryView({
   bikeType,
+  bikeSpec,
   odometer,
   onChangeOdometer,
   serviceItems,
@@ -35,6 +41,9 @@ export function ServiceAndHistoryView({
   onToggleRecordStatus,
   onDeleteRecord,
   onOpenPartsInVisual,
+  mechanicNotes,
+  onAddMechanicNote,
+  onDeleteMechanicNote,
 }: ServiceAndHistoryViewProps) {
   const [serviceFilter, setServiceFilter] = useState<'all' | 'due' | 'done'>('all');
 
@@ -353,6 +362,15 @@ export function ServiceAndHistoryView({
           </div>
         </section>
       </div>
+
+      {/* Real Mechanic Field Knowledge & AI Memory */}
+      <MechanicMemoryPanel
+        bikeType={bikeType}
+        bikeSpec={bikeSpec}
+        entries={mechanicNotes}
+        onAddEntry={onAddMechanicNote}
+        onDeleteEntry={onDeleteMechanicNote}
+      />
     </div>
   );
 }

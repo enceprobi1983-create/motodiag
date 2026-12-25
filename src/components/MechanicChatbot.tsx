@@ -8,11 +8,19 @@ import {
   X,
 } from 'lucide-react';
 import {BIKE_PROFILES, PART_BY_ID} from '../data/motorcycleCatalog';
-import {BikeSpecProfile, BikeType, ChatMessage, ComponentPart, CutawaySystem} from '../types';
+import {
+  BikeSpecProfile,
+  BikeType,
+  ChatMessage,
+  ComponentPart,
+  CutawaySystem,
+  MechanicKnowledgeEntry,
+} from '../types';
 
 interface MechanicChatbotProps {
   bikeType: BikeType;
   bikeSpec: BikeSpecProfile | null;
+  mechanicNotes?: MechanicKnowledgeEntry[];
   selectedPart: ComponentPart | null;
   activeSymptomLabels: string[];
   odometer: number;
@@ -22,6 +30,7 @@ interface MechanicChatbotProps {
 export function MechanicChatbot({
   bikeType,
   bikeSpec,
+  mechanicNotes,
   selectedPart,
   activeSymptomLabels,
   odometer,
@@ -64,6 +73,7 @@ export function MechanicChatbot({
           context: {
             bikeType,
             bikeProfile: bikeSpec ?? undefined,
+            mechanicNotes: mechanicNotes ? mechanicNotes.slice(0, 8) : undefined,
             selectedPartName: selectedPart?.name ?? '',
             selectedSymptoms: activeSymptomLabels,
             odometer,
