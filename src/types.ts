@@ -68,6 +68,34 @@ export interface RankedFault {
   matchedSymptoms: string[];
 }
 
+export type ConditionEffectType =
+  | 'normal'
+  | 'overheat'
+  | 'vibration'
+  | 'spark_misfire'
+  | 'smoke'
+  | 'wear_slip'
+  | 'electrical_flicker'
+  | 'brake_fade';
+
+export interface ConditionAnimationState {
+  effect: ConditionEffectType;
+  targetPartIds: string[];
+  intensity: 1 | 2 | 3;
+  statusLabel: string;
+}
+
+export interface BikeVisualSpec {
+  hasRadiator: boolean;
+  transmissionType: 'cvt' | 'chain';
+  hasRearDisc: boolean;
+  hasAbs: boolean;
+  valveTrain: 'SOHC' | 'DOHC' | 'OHV' | 'Lainnya';
+  cylinders: number;
+  stroke: '4-stroke' | '2-stroke';
+  fuelSystemType: 'injection' | 'carburetor';
+}
+
 export interface AiDiagnosisResult {
   summary: string;
   severity: SeverityLevel;
@@ -82,6 +110,8 @@ export interface AiDiagnosisResult {
   repairSteps: string[];
   workshopAdvice: string;
   safetyWarning: string;
+  conditionAnimation?: ConditionAnimationState;
+  sources?: BikeSpecSource[];
   bikeType: BikeType;
   query: string;
   diagnosedAt: string;
@@ -91,6 +121,7 @@ export interface DiagnosisRecord {
   id: string;
   createdAt: string;
   bikeType: BikeType;
+  bikeLabel?: string;
   source: 'gejala' | 'inspeksi' | 'ai';
   title: string;
   summary: string;
@@ -151,3 +182,37 @@ export interface ChatMessage {
   timestamp: string;
 }
 
+export interface BikeSpecSource {
+  title: string;
+  url: string;
+}
+
+export interface BikeSpecProfile {
+  brand: string;
+  model: string;
+  year: string;
+  detectedType: BikeType;
+  summary: string;
+  engine: string;
+  fuelSystem: string;
+  transmission: string;
+  maxPower: string;
+  maxTorque: string;
+  oilCapacity: string;
+  gearOilCapacity: string;
+  coolingSystem: string;
+  sparkPlug: string;
+  tireFront: string;
+  tireRear: string;
+  brakeFront: string;
+  brakeRear: string;
+  fuelTank: string;
+  battery: string;
+  curbWeight: string;
+  commonNotes: string[];
+  knownIssues?: string[];
+  visualSpec?: BikeVisualSpec;
+  confidenceNote: string;
+  sources: BikeSpecSource[];
+  fetchedAt: string;
+}

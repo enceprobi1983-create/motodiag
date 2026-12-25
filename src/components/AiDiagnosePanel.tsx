@@ -1,18 +1,24 @@
-import {FormEvent, useState} from 'react';
+import {useEffect, FormEvent, useState} from 'react';
 import {
   AlertTriangle,
   BookmarkCheck,
   Check,
+  ExternalLink,
+  Flame,
+  Globe,
   Loader2,
   MapPin,
   Send,
   ShieldAlert,
 } from 'lucide-react';
 import {BIKE_PROFILES, PART_BY_ID, SEVERITY_META} from '../data/motorcycleCatalog';
-import {AiDiagnosisResult, BikeType, CutawaySystem} from '../types';
+import {AiDiagnosisResult, BikeSpecProfile, BikeType, CutawaySystem} from '../types';
 
 interface AiDiagnosePanelProps {
   bikeType: BikeType;
+  bikeSpec: BikeSpecProfile | null;
+  pendingQuery?: string | null;
+  onClearPendingQuery?: () => void;
   result: AiDiagnosisResult | null;
   historyTurns: Array<{role: 'user' | 'assistant'; text: string}>;
   onResult: (result: AiDiagnosisResult, query: string) => void;
@@ -40,8 +46,20 @@ const EXAMPLE_PROMPTS: Record<BikeType, string[]> = {
   ],
 };
 
+function isSafeUrl(raw: string): boolean {
+  try {
+    const u = new URL(raw);
+    return u.protocol === 'https:' || u.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 export function AiDiagnosePanel({
   bikeType,
+  bikeSpec,
+  pendingQuery,
+  onClearPendingQuery,
   result,
   historyTurns,
   onResult,
@@ -51,8 +69,16 @@ export function AiDiagnosePanel({
   savedFeedback,
 }: AiDiagnosePanelProps) {
   const [query, setQuery] = useState('');
+  const [deepResearch, setDeepResearch] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (pendingQuery && pendingQuery.trim()) {
+      setQuery(pendingQuery);
+      onClearPendingQuery?.();
+    }
+  }, [pendingQuery, onClearPendingQuery]);
 
   const runDiagnose = async (symptomText: string) => {
     const trimmed = symptomText.trim();
@@ -66,7 +92,9 @@ export function AiDiagnosePanel({
         body: JSON.stringify({
           symptom: trimmed,
           bikeType,
+          bikeProfile: bikeSpec ?? undefined,
           history: historyTurns,
+          deepResearch,
         }),
       });
       const data = await response.json();
@@ -99,7 +127,9 @@ export function AiDiagnosePanel({
           Tanya Diagnosa Bebas
         </h2>
         <p className="text-xs text-[#9bc4e2] mt-0.5">
-          Ceritakan keluhan {BIKE_PROFILES[bikeType].label.toLowerCase()} Anda; hasil akan langsung disorot pada diagram
+          {bikeSpec
+            ? `Analisa khusus ${bikeSpec.brand} ${bikeSpec.model} (${BIKE_PROFILES[bikeType].label})`
+            : `Ceritakan keluhan ${BIKE_PROFILES[bikeType].label.toLowerCase()} Anda; hasil akan langsung disorot pada diagram`}
         </p>
       </div>
 
@@ -161,6 +191,12 @@ export function AiDiagnosePanel({
               <p className="text-[13px] font-medium text-[#f0f7ff] leading-relaxed">
                 {result.summary}
               </p>
+              {result.conditionAnimation && result.conditionAnimation.effect !== 'normal' && (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#f59e0b]/45 bg-[#1f1612] text-[11px] text-[#fde68a]">
+                  <Flame className="w-3.5 h-3.5 text-[#f59e0b]" />
+                  <span>Animasi kondisi: {result.conditionAnimation.statusLabel}</span>
+                </div>
+              )}
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 <button
                   onClick={() => onLocateParts(result.relatedPartIds, result.recommendedSystem)}
@@ -257,6 +293,29 @@ export function AiDiagnosePanel({
               <AlertTriangle className="w-4 h-4 text-[#f59e0b] shrink-0 mt-0.5" />
               <p className="text-[#e7d6a5] leading-relaxed">{result.safetyWarning}</p>
             </section>
+
+            {/* Web Grounding Sources */}
+            {result.sources && result.sources.length > 0 && (
+              <section className="p-3 rounded-lg border border-[rgba(148,197,255,0.16)] bg-[#0b192c] space-y-1.5">
+                <div className="font-semibold text-[#7dd3fc] text-[11px]">Sumber Referensi</div>
+                <div className="flex flex-col gap-1">
+                  {result.sources
+                    .filter((s) => isSafeUrl(s.url))
+                    .map((s) => (
+                      <a
+                        key={s.url}
+                        href={s.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 text-[11px] text-[#9bc4e2] hover:text-[#38bdf8] truncate"
+                      >
+                        <ExternalLink className="w-3 h-3 shrink-0" />
+                        <span className="truncate">{s.title}</span>
+                      </a>
+                    ))}
+                </div>
+              </section>
+            )}
           </div>
         )}
       </div>
@@ -266,6 +325,16 @@ export function AiDiagnosePanel({
         onSubmit={handleSubmit}
         className="p-3.5 border-t border-[rgba(148,197,255,0.14)] bg-[#0f223b] space-y-2"
       >
+        <label className="inline-flex items-center gap-1.5 text-[11px] text-[#9bc4e2] cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={deepResearch}
+            onChange={(e) => setDeepResearch(e.target.checked)}
+            className="accent-[#38bdf8]"
+          />
+          <Globe className="w-3.5 h-3.5 text-[#38bdf8]" />
+          Analisa mendalam dengan referensi web
+        </label>
         <div className="flex gap-2">
           <input
             type="text"

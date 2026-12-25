@@ -1,11 +1,13 @@
 import {DEFAULT_SERVICE_ITEMS} from '../data/motorcycleCatalog';
-import {BikeType, DiagnosisRecord, ServiceItem} from '../types';
+import {BikeSpecProfile, BikeType, DiagnosisRecord, ServiceItem} from '../types';
 
 const KEYS = {
   history: 'motoskema_history_v1',
   services: 'motoskema_services_v1',
   odometer: 'motoskema_odometer_v1',
   bikeType: 'motoskema_bike_type_v1',
+  bikeSpec: 'motoskema_bike_spec_v1',
+  garage: 'motoskema_garage_v1',
 };
 
 export function loadBikeType(): BikeType {
@@ -83,3 +85,62 @@ export function saveServices(items: ServiceItem[]): void {
     // ignore storage errors
   }
 }
+
+export function loadBikeSpec(): BikeSpecProfile | null {
+  try {
+    const raw = localStorage.getItem(KEYS.bikeSpec);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (
+      parsed &&
+      typeof parsed === 'object' &&
+      typeof parsed.brand === 'string' &&
+      typeof parsed.model === 'string'
+    ) {
+      return parsed as BikeSpecProfile;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return null;
+}
+
+export function saveBikeSpec(profile: BikeSpecProfile | null): void {
+  try {
+    if (!profile) {
+      localStorage.removeItem(KEYS.bikeSpec);
+      return;
+    }
+    localStorage.setItem(KEYS.bikeSpec, JSON.stringify(profile));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadGarage(): BikeSpecProfile[] {
+  try {
+    const raw = localStorage.getItem(KEYS.garage);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is BikeSpecProfile =>
+        Boolean(item) &&
+        typeof item === 'object' &&
+        typeof item.brand === 'string' &&
+        typeof item.model === 'string',
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function saveGarage(items: BikeSpecProfile[]): void {
+  try {
+    localStorage.setItem(KEYS.garage, JSON.stringify(items.slice(0, 20)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+

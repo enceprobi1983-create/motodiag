@@ -1,15 +1,35 @@
 import {useMemo, useState} from 'react';
-import {Activity, Eye, Layers} from 'lucide-react';
+import {Activity, Eye, Flame, Layers} from 'lucide-react';
 import {BIKE_PROFILES, SEVERITY_META} from '../data/motorcycleCatalog';
-import {BikeType, ComponentPart, CutawaySystem} from '../types';
+import {
+  BikeSpecProfile,
+  BikeType,
+  ComponentPart,
+  ConditionAnimationState,
+  ConditionEffectType,
+  CutawaySystem,
+} from '../types';
 
 interface Blueprint2DViewerProps {
   bikeType: BikeType;
+  bikeSpec?: BikeSpecProfile | null;
+  conditionState?: ConditionAnimationState | null;
   parts: ComponentPart[];
   selectedPartId: string | null;
   highlightedFaultIds: string[];
   onSelectPart: (partId: string) => void;
 }
+
+const CONDITION_OPTIONS: Array<{value: ConditionEffectType; label: string}> = [
+  {value: 'normal', label: 'Normal'},
+  {value: 'overheat', label: 'Overheat / Panas'},
+  {value: 'vibration', label: 'Getaran / Gredeg'},
+  {value: 'spark_misfire', label: 'Pengapian / Misfire'},
+  {value: 'smoke', label: 'Asap Knalpot'},
+  {value: 'wear_slip', label: 'Selip CVT / Rantai'},
+  {value: 'electrical_flicker', label: 'Tegangan Drop'},
+  {value: 'brake_fade', label: 'Rem Panas'},
+];
 
 const SYSTEM_FILTERS: Array<{id: 'all' | CutawaySystem; label: string}> = [
   {id: 'all', label: 'Semua'},
@@ -292,6 +312,8 @@ function MotorcycleSilhouette({bikeType, xray}: {bikeType: BikeType; xray: boole
 
 export function Blueprint2DViewer({
   bikeType,
+  bikeSpec,
+  conditionState,
   parts,
   selectedPartId,
   highlightedFaultIds,
@@ -301,6 +323,15 @@ export function Blueprint2DViewer({
   const [showFlow, setShowFlow] = useState(true);
   const [systemFilter, setSystemFilter] = useState<'all' | CutawaySystem>('all');
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+  const [previewEffect, setPreviewEffect] = useState<ConditionEffectType | 'auto'>('auto');
+
+  const activeEffect: ConditionEffectType =
+    previewEffect === 'auto' ? (conditionState?.effect ?? 'normal') : previewEffect;
+
+  const activeStatusLabel =
+    previewEffect === 'auto'
+      ? conditionState?.statusLabel || ''
+      : CONDITION_OPTIONS.find((o) => o.value === previewEffect)?.label || '';
 
   const visibleParts = useMemo(() => {
     if (systemFilter === 'all') return parts;
@@ -311,6 +342,25 @@ export function Blueprint2DViewer({
 
   const hoveredPart = hoveredId ? parts.find((p) => p.id === hoveredId) : null;
   const profile = BIKE_PROFILES[bikeType];
+  const visualSpec = bikeSpec?.visualSpec;
+
+  const frontWheelCoord = bikeType === 'matic' ? {x: 205, y: 408} : bikeType === 'bebek' ? {x: 200, y: 402} : {x: 192, y: 406};
+  const rearWheelCoord = bikeType === 'matic' ? {x: 775, y: 408} : bikeType === 'bebek' ? {x: 770, y: 402} : {x: 778, y: 406};
+  const engineCenter = bikeType === 'matic' ? {x: 586, y: 344} : bikeType === 'bebek' ? {x: 478, y: 332} : {x: 498, y: 298};
+  const exhaustTip = bikeType === 'matic' ? {x: 814, y: 422} : bikeType === 'bebek' ? {x: 800, y: 405} : {x: 822, y: 320};
+  const sparkCoord = bikeType === 'matic' ? {x: 560, y: 318} : bikeType === 'bebek' ? {x: 432, y: 316} : {x: 492, y: 245};
+  const driveCenter = bikeType === 'matic' ? {x: 694, y: 396} : {x: 660, y: 394};
+
+  const titleStamp = bikeSpec
+    ? [
+        `SKALA 1:12`,
+        `${bikeSpec.brand.toUpperCase()} ${bikeSpec.model.toUpperCase()}`,
+        visualSpec?.valveTrain,
+        visualSpec?.fuelSystemType === 'carburetor' ? 'KARBURATOR' : 'INJEKSI',
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    : `SKALA 1:12 · PROFIL ${profile.label.toUpperCase()}`;
 
   // Key flow paths per bike type
   const electricalFlow =
@@ -347,7 +397,27 @@ export function Blueprint2DViewer({
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md border border-[rgba(148,197,255,0.2)] bg-[#0b192c]">
+            <Flame className={`w-3.5 h-3.5 ${activeEffect !== 'normal' ? 'text-[#f59e0b]' : 'text-[#7fa9cc]'}`} />
+            <select
+              value={previewEffect}
+              onChange={(e) => setPreviewEffect(e.target.value as ConditionEffectType | 'auto')}
+              aria-label="Simulasi animasi kondisi motor"
+              className="bg-transparent text-[11px] font-medium text-[#e0f2fe] focus:outline-none"
+            >
+              <option value="auto" className="bg-[#0b192c]">
+                {conditionState?.effect && conditionState.effect !== 'normal'
+                  ? `AI: ${conditionState.statusLabel}`
+                  : 'Kondisi: Otomatis'}
+              </option>
+              {CONDITION_OPTIONS.map((opt) => (
+                <option key={opt.value} value={opt.value} className="bg-[#0b192c]">
+                  Simulasi: {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
           <button
             onClick={() => setXray((v) => !v)}
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md border transition-colors whitespace-nowrap shrink-0 ${
@@ -426,11 +496,11 @@ export function Blueprint2DViewer({
           <text
             x="100"
             y="509"
-            fill="rgba(155,196,226,0.55)"
-            fontSize="11"
+            fill="rgba(155,196,226,0.62)"
+            fontSize="10.5"
             fontFamily="IBM Plex Mono, monospace"
           >
-            SKALA 1:12 · PROFIL {profile.label.toUpperCase()}
+            {titleStamp.length > 62 ? `${titleStamp.slice(0, 62)}…` : titleStamp}
           </text>
           <text
             x="900"
@@ -445,11 +515,14 @@ export function Blueprint2DViewer({
 
           {/* Animated System Flow Lines */}
           {showFlow && (
-            <g opacity={xray ? 0.9 : 0.45}>
+            <g
+              opacity={xray ? 0.9 : 0.45}
+              className={activeEffect === 'electrical_flicker' ? 'animate-cond-flicker' : undefined}
+            >
               <path
                 d={electricalFlow}
                 fill="none"
-                stroke="#38bdf8"
+                stroke={activeEffect === 'electrical_flicker' ? '#f59e0b' : '#38bdf8'}
                 strokeWidth="2"
                 strokeDasharray="6 6"
                 className="animate-flow-dash"
@@ -466,8 +539,178 @@ export function Blueprint2DViewer({
             </g>
           )}
 
-          {/* Motorcycle Silhouette */}
-          <MotorcycleSilhouette bikeType={bikeType} xray={xray} />
+          {/* Motorcycle Silhouette (vibrates physically when vibration fault active) */}
+          <g className={activeEffect === 'vibration' ? 'animate-cond-vibration' : undefined}>
+            <MotorcycleSilhouette bikeType={bikeType} xray={xray} />
+
+            {/* Model-specific dynamic overlays driven by AI visualSpec */}
+            {visualSpec?.hasRadiator && bikeType !== 'sport' && (
+              <g opacity={xray ? 0.95 : 0.65}>
+                <rect
+                  x={bikeType === 'matic' ? '618' : '405'}
+                  y={bikeType === 'matic' ? '332' : '242'}
+                  width="18"
+                  height="42"
+                  rx="3"
+                  fill="rgba(56,189,248,0.22)"
+                  stroke="#38bdf8"
+                  strokeWidth="1.6"
+                />
+                <text
+                  x={bikeType === 'matic' ? '627' : '414'}
+                  y={bikeType === 'matic' ? '326' : '236'}
+                  textAnchor="middle"
+                  fill="#7dd3fc"
+                  fontSize="8.5"
+                  fontFamily="IBM Plex Mono, monospace"
+                >
+                  RAD
+                </text>
+              </g>
+            )}
+
+            {visualSpec?.hasRearDisc && (
+              <circle
+                cx={rearWheelCoord.x}
+                cy={rearWheelCoord.y}
+                r="32"
+                fill="none"
+                stroke="#38bdf8"
+                strokeWidth="1.8"
+                strokeDasharray="3 3"
+                opacity="0.82"
+              />
+            )}
+
+            {visualSpec?.hasAbs && (
+              <g>
+                <circle
+                  cx={frontWheelCoord.x}
+                  cy={frontWheelCoord.y}
+                  r="22"
+                  fill="none"
+                  stroke="#22c55e"
+                  strokeWidth="1.6"
+                  strokeDasharray="2 3"
+                />
+                <text
+                  x={frontWheelCoord.x}
+                  y={frontWheelCoord.y - 44}
+                  textAnchor="middle"
+                  fill="#6ee7b7"
+                  fontSize="9"
+                  fontWeight="700"
+                  fontFamily="IBM Plex Mono, monospace"
+                >
+                  ABS
+                </text>
+              </g>
+            )}
+          </g>
+
+          {/* Physical Condition Fault Animations */}
+          {activeEffect === 'overheat' && (
+            <g pointerEvents="none">
+              <circle
+                cx={engineCenter.x}
+                cy={engineCenter.y}
+                r="52"
+                fill="url(#faultGlow)"
+                className="animate-cond-overheat"
+              />
+              <circle
+                cx={engineCenter.x}
+                cy={engineCenter.y}
+                r="34"
+                fill="none"
+                stroke="#f97316"
+                strokeWidth="2.5"
+                strokeDasharray="8 6"
+                className="animate-cond-overheat"
+              />
+            </g>
+          )}
+
+          {activeEffect === 'spark_misfire' && (
+            <g transform={`translate(${sparkCoord.x}, ${sparkCoord.y})`} pointerEvents="none">
+              <path
+                d="M -14 -8 L -4 -2 L -10 8 L 2 2 L 10 14 L 6 -2 L 16 -6 L 4 -6 L 0 -16 L -4 -6 Z"
+                fill="#fbbf24"
+                stroke="#fef08a"
+                strokeWidth="1"
+                className="animate-spark-flash"
+              />
+            </g>
+          )}
+
+          {activeEffect === 'smoke' && (
+            <g pointerEvents="none">
+              <circle
+                cx={exhaustTip.x}
+                cy={exhaustTip.y}
+                r="14"
+                fill="rgba(203,213,225,0.45)"
+                className="animate-cond-smoke"
+              />
+              <circle
+                cx={exhaustTip.x + 12}
+                cy={exhaustTip.y - 6}
+                r="16"
+                fill="rgba(148,163,184,0.38)"
+                className="animate-cond-smoke-delayed"
+              />
+              <circle
+                cx={exhaustTip.x + 20}
+                cy={exhaustTip.y - 10}
+                r="18"
+                fill="rgba(148,163,184,0.32)"
+                className="animate-cond-smoke-late"
+              />
+            </g>
+          )}
+
+          {activeEffect === 'wear_slip' && (
+            <g pointerEvents="none">
+              <ellipse
+                cx={driveCenter.x}
+                cy={driveCenter.y}
+                rx={bikeType === 'matic' ? 88 : 132}
+                ry="32"
+                fill="none"
+                stroke="#f59e0b"
+                strokeWidth="2.5"
+                strokeDasharray="10 8"
+                className="animate-flow-dash"
+              />
+            </g>
+          )}
+
+          {activeEffect === 'brake_fade' && (
+            <g pointerEvents="none">
+              <circle
+                cx={frontWheelCoord.x}
+                cy={frontWheelCoord.y}
+                r="42"
+                fill="none"
+                stroke="#ef4444"
+                strokeWidth="3"
+                strokeDasharray="6 6"
+                className="animate-cond-overheat"
+              />
+              {visualSpec?.hasRearDisc && (
+                <circle
+                  cx={rearWheelCoord.x}
+                  cy={rearWheelCoord.y}
+                  r="38"
+                  fill="none"
+                  stroke="#f59e0b"
+                  strokeWidth="2.5"
+                  strokeDasharray="6 6"
+                  className="animate-cond-overheat"
+                />
+              )}
+            </g>
+          )}
 
           {/* Interactive Component Hotspots */}
           {visibleParts.map((part) => {
@@ -575,6 +818,14 @@ export function Blueprint2DViewer({
             );
           })}
         </svg>
+
+        {/* Active Fault Condition Banner */}
+        {activeEffect !== 'normal' && activeStatusLabel && (
+          <div className="absolute left-4 top-4 px-3 py-1.5 rounded-md bg-[#1f1612]/92 border border-[#f59e0b]/60 text-[11px] font-semibold text-[#fde68a] flex items-center gap-1.5">
+            <Flame className="w-3.5 h-3.5 text-[#f59e0b]" />
+            <span>Kondisi Aktif: {activeStatusLabel}</span>
+          </div>
+        )}
 
         {/* Quiet Floating Blueprint Legend (Bottom Left) */}
         <div className="absolute left-4 bottom-4 hidden sm:flex items-center gap-4 px-3 py-1.5 rounded-md bg-[#0b192c]/90 border border-[rgba(148,197,255,0.16)] text-[11px] text-[#9bc4e2]">

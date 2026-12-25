@@ -134,6 +134,98 @@
   animation: wheel-spin 4s linear infinite;
 }
 
+@keyframes cond-overheat {
+  0%,
+  100% {
+    opacity: 0.25;
+    transform: scale(0.92);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes cond-vibration {
+  0%,
+  100% {
+    transform: translate(0px, 0px);
+  }
+  20% {
+    transform: translate(-1.8px, 1px);
+  }
+  40% {
+    transform: translate(1.8px, -1px);
+  }
+  60% {
+    transform: translate(-1.2px, -1.2px);
+  }
+  80% {
+    transform: translate(1.4px, 1.2px);
+  }
+}
+
+@keyframes cond-smoke {
+  0% {
+    opacity: 0;
+    transform: translate(0px, 0px) scale(0.6);
+  }
+  25% {
+    opacity: 0.72;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(34px, -28px) scale(1.9);
+  }
+}
+
+@keyframes cond-flicker {
+  0%,
+  18%,
+  22%,
+  55%,
+  60%,
+  100% {
+    opacity: 1;
+  }
+  20%,
+  57% {
+    opacity: 0.18;
+  }
+}
+
+.animate-cond-overheat {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cond-overheat 1.3s ease-in-out infinite;
+}
+
+.animate-cond-vibration {
+  animation: cond-vibration 0.16s linear infinite;
+}
+
+.animate-cond-smoke {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cond-smoke 2s ease-out infinite;
+}
+
+.animate-cond-smoke-delayed {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cond-smoke 2s ease-out 0.65s infinite;
+}
+
+.animate-cond-smoke-late {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: cond-smoke 2s ease-out 1.3s infinite;
+}
+
+.animate-cond-flicker {
+  animation: cond-flicker 1.25s steps(1, end) infinite;
+}
+
 /* Custom subtle scrollbars for blueprint panels */
 .blueprint-scroll::-webkit-scrollbar {
   width: 6px;
@@ -155,7 +247,13 @@
   .animate-fault-ring,
   .animate-spark-flash,
   .animate-piston-bob,
-  .animate-wheel-spin {
+  .animate-wheel-spin,
+  .animate-cond-overheat,
+  .animate-cond-vibration,
+  .animate-cond-smoke,
+  .animate-cond-smoke-delayed,
+  .animate-cond-smoke-late,
+  .animate-cond-flicker {
     animation: none;
   }
 }

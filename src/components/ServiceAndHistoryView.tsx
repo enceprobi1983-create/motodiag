@@ -295,7 +295,7 @@ export function ServiceAndHistoryView({
                         <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[#9bc4e2]">
                           <span>{dateLabel}</span>
                           <span aria-hidden="true">·</span>
-                          <span>{BIKE_PROFILES[rec.bikeType].label}</span>
+                          <span>{rec.bikeLabel || BIKE_PROFILES[rec.bikeType].label}</span>
                           <span aria-hidden="true">·</span>
                           <span>{sourceLabel}</span>
                           <span aria-hidden="true">·</span>

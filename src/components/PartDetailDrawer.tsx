@@ -10,11 +10,12 @@ import {
   Wrench,
 } from 'lucide-react';
 import {BIKE_PROFILES, SEVERITY_META} from '../data/motorcycleCatalog';
-import {BikeType, ComponentPart, CutawaySystem, RepairGuideResponse} from '../types';
+import {BikeSpecProfile, BikeType, ComponentPart, CutawaySystem, RepairGuideResponse} from '../types';
 
 interface PartDetailDrawerProps {
   part: ComponentPart;
   bikeType: BikeType;
+  bikeSpec: BikeSpecProfile | null;
   activeSymptomLabels: string[];
   onBack: () => void;
   onOpenCutaway: (system: CutawaySystem) => void;
@@ -26,6 +27,7 @@ interface PartDetailDrawerProps {
 export function PartDetailDrawer({
   part,
   bikeType,
+  bikeSpec,
   activeSymptomLabels,
   onBack,
   onOpenCutaway,
@@ -69,6 +71,7 @@ export function PartDetailDrawer({
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({
           bikeType,
+          bikeProfile: bikeSpec ?? undefined,
           partId: part.id,
           partName: part.name,
           specNote: part.specNote,
@@ -197,7 +200,9 @@ export function PartDetailDrawer({
               Panduan Perbaikan Spesifik (Gemini AI)
             </h3>
             <p className="text-[11px] text-[#9bc4e2] mt-0.5">
-              Pilih masalah spesifik agar langkah & kriteria pengecekan disesuaikan
+              {bikeSpec
+                ? `Disesuaikan dengan spek ${bikeSpec.brand} ${bikeSpec.model}`
+                : 'Pilih masalah spesifik agar langkah & kriteria pengecekan disesuaikan'}
             </p>
           </div>
           <select

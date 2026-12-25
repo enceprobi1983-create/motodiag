@@ -3,11 +3,13 @@ import * as THREE from 'three';
 import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
 import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
 import {ChevronDown, ChevronUp, Eye, Pause, Play, RotateCcw} from 'lucide-react';
-import {BikeType, ComponentPart, Group3DId} from '../types';
+import {BikeSpecProfile, BikeType, ComponentPart, ConditionAnimationState, Group3DId} from '../types';
 import {buildEngine3DDiagram} from './engine3DBuilder';
 
 interface Motorcycle3DViewerProps {
   bikeType: BikeType;
+  bikeSpec?: BikeSpecProfile | null;
+  conditionState?: ConditionAnimationState | null;
   parts: ComponentPart[];
   selectedPartId: string | null;
   highlightedFaultIds: string[];
@@ -418,6 +420,8 @@ function buildMotorcycleAssembly(bikeType: BikeType) {
 
 export function Motorcycle3DViewer({
   bikeType,
+  bikeSpec,
+  conditionState,
   parts,
   selectedPartId,
   highlightedFaultIds,
@@ -450,6 +454,7 @@ export function Motorcycle3DViewer({
     bikeType,
     selectedPartId,
     highlightedFaultIds,
+    conditionEffect: conditionState?.effect ?? 'normal',
     parts,
     onSelectPart,
   });
@@ -462,6 +467,7 @@ export function Motorcycle3DViewer({
     bikeType,
     selectedPartId,
     highlightedFaultIds,
+    conditionEffect: conditionState?.effect ?? 'normal',
     parts,
     onSelectPart,
   };
@@ -664,18 +670,72 @@ export function Motorcycle3DViewer({
           currentExplode = targetExp;
         }
 
+        const effect = stateRef.current.conditionEffect;
+        const pulse = 0.5 + 0.5 * Math.sin(now * 0.008);
+
         if (stateRef.current.sceneMode === 'engine') {
           engineDiagram.setExploded(currentExplode);
           if (stateRef.current.enginePlaying) {
-            crankAngle += delta * stateRef.current.engineSpeed * 5.2;
+            const misfireFactor =
+              effect === 'spark_misfire'
+                ? Math.sin(now * 0.023) > 0.35
+                  ? 0.25
+                  : 1.25
+                : 1;
+            crankAngle += delta * stateRef.current.engineSpeed * 5.2 * misfireFactor;
             engineDiagram.updateAnimation(crankAngle);
             needsMore = true;
+          }
+          if (effect === 'vibration') {
+            engineDiagram.root.position.set(
+              Math.sin(now * 0.05) * 0.015,
+              0.15 + Math.cos(now * 0.06) * 0.012,
+              0,
+            );
+            needsMore = true;
+          } else {
+            engineDiagram.root.position.set(0, 0.15, 0);
           }
         } else {
           (Object.keys(assembly.subGroups) as Group3DId[]).forEach((groupId) => {
             const [ox, oy, oz] = GROUP_EXPLODE_OFFSET[groupId];
-            assembly.subGroups[groupId].position.set(ox * currentExplode, oy * currentExplode, oz * currentExplode);
+            let jx = 0;
+            let jy = 0;
+            if (effect === 'vibration' && (groupId === 'engine_core' || groupId === 'transmission_box')) {
+              jx = Math.sin(now * 0.055) * 0.018;
+              jy = Math.cos(now * 0.067) * 0.014;
+              needsMore = true;
+            }
+            assembly.subGroups[groupId].position.set(
+              ox * currentExplode + jx,
+              oy * currentExplode + jy,
+              oz * currentExplode,
+            );
           });
+
+          if (effect === 'overheat' || effect === 'electrical_flicker' || effect === 'brake_fade') {
+            const targetGroup: Group3DId =
+              effect === 'overheat'
+                ? 'engine_core'
+                : effect === 'electrical_flicker'
+                  ? 'headlight'
+                  : 'front_wheel_brake';
+            const glowHex = effect === 'overheat' ? 0xf97316 : effect === 'brake_fade' ? 0xef4444 : 0x38bdf8;
+            const glowIntensity =
+              effect === 'electrical_flicker'
+                ? (Math.sin(now * 0.03) > 0 ? 0.95 : 0.05)
+                : 0.25 + pulse * 0.7;
+            assembly.subGroups[targetGroup].traverse((child) => {
+              if ((child as THREE.Mesh).isMesh) {
+                const m = child as THREE.Mesh;
+                if (m.material instanceof THREE.MeshStandardMaterial) {
+                  m.material.emissive.setHex(glowHex);
+                  m.material.emissiveIntensity = glowIntensity;
+                }
+              }
+            });
+            needsMore = true;
+          }
         }
 
         // Smooth camera preset transition
@@ -893,8 +953,9 @@ export function Motorcycle3DViewer({
   }, [selectedPartId, highlightedFaultIds, xrayMode]);
 
   useEffect(() => {
+    sceneApiRef.current?.updateHighlights();
     sceneApiRef.current?.requestRender();
-  }, [exploded, enginePlaying, engineSpeed]);
+  }, [exploded, enginePlaying, engineSpeed, conditionState?.effect]);
 
   const handlePreset = (preset: CameraPreset) => {
     setActivePreset(preset);
@@ -943,9 +1004,13 @@ export function Motorcycle3DViewer({
         </div>
 
         <div className="px-3 py-1.5 rounded-md bg-[rgba(11,25,44,0.88)] border border-[rgba(148,197,255,0.16)] text-[11px] text-[#9bc4e2]">
-          {sceneMode === 'engine'
-            ? 'Klik busi, piston, katup, noken as, atau kruk as'
-            : 'Seret untuk putar · Gulir untuk zoom · Klik bagian motor'}
+          {conditionState?.effect && conditionState.effect !== 'normal'
+            ? `Kondisi: ${conditionState.statusLabel}`
+            : bikeSpec
+              ? `${bikeSpec.brand} ${bikeSpec.model} · Seret putar / klik komponen`
+              : sceneMode === 'engine'
+                ? 'Klik busi, piston, katup, noken as, atau kruk as'
+                : 'Seret untuk putar · Gulir untuk zoom · Klik bagian motor'}
         </div>
       </div>
 

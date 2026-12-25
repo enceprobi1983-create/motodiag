@@ -8,10 +8,11 @@ import {
   X,
 } from 'lucide-react';
 import {BIKE_PROFILES, PART_BY_ID} from '../data/motorcycleCatalog';
-import {BikeType, ChatMessage, ComponentPart, CutawaySystem} from '../types';
+import {BikeSpecProfile, BikeType, ChatMessage, ComponentPart, CutawaySystem} from '../types';
 
 interface MechanicChatbotProps {
   bikeType: BikeType;
+  bikeSpec: BikeSpecProfile | null;
   selectedPart: ComponentPart | null;
   activeSymptomLabels: string[];
   odometer: number;
@@ -20,6 +21,7 @@ interface MechanicChatbotProps {
 
 export function MechanicChatbot({
   bikeType,
+  bikeSpec,
   selectedPart,
   activeSymptomLabels,
   odometer,
@@ -61,6 +63,7 @@ export function MechanicChatbot({
           messages: nextHistory.map((m) => ({role: m.role, text: m.text})),
           context: {
             bikeType,
+            bikeProfile: bikeSpec ?? undefined,
             selectedPartName: selectedPart?.name ?? '',
             selectedSymptoms: activeSymptomLabels,
             odometer,
@@ -95,17 +98,27 @@ export function MechanicChatbot({
     sendMessage(input);
   };
 
+  const bikeTitle = bikeSpec
+    ? `${bikeSpec.brand} ${bikeSpec.model}`
+    : BIKE_PROFILES[bikeType].label;
+
   const quickStarters = selectedPart
     ? [
-        `Apa penyebab paling sering ${selectedPart.name.split(' (')[0]} cepat rusak?`,
-        `Kunci apa yang wajib disiapkan untuk cek ${selectedPart.name.split(' (')[0]}?`,
+        `Apa penyebab paling sering ${selectedPart.name.split(' (')[0]} cepat rusak di ${bikeTitle}?`,
+        `Kunci & ukuran spek apa yang dipakai untuk cek ${selectedPart.name.split(' (')[0]}?`,
         `Kapan sebaiknya saya ganti baru daripada diservis?`,
       ]
-    : [
-        `Motor ${BIKE_PROFILES[bikeType].label.toLowerCase()} saya brebet saat dingin, cek apa dulu?`,
-        `Jadwal ganti oli & servis rutin di ${odometer.toLocaleString('id-ID')} km apa saja?`,
-        `Bagaimana membedakan bunyi klep dan rantai keteng?`,
-      ];
+    : bikeSpec
+      ? [
+          `Sebutkan ringkasan spek penting & servis rutin ${bikeSpec.brand} ${bikeSpec.model} di ${odometer.toLocaleString('id-ID')} km.`,
+          `Penyakit umum atau titik yang sering perlu dicek pada ${bikeSpec.brand} ${bikeSpec.model} apa saja?`,
+          `Rekomendasi oli, busi, dan interval servis untuk ${bikeSpec.model}?`,
+        ]
+      : [
+          `Motor ${BIKE_PROFILES[bikeType].label.toLowerCase()} saya brebet saat dingin, cek apa dulu?`,
+          `Jadwal ganti oli & servis rutin di ${odometer.toLocaleString('id-ID')} km apa saja?`,
+          `Bagaimana membedakan bunyi klep dan rantai keteng?`,
+        ];
 
   const lastAssistant = [...messages].reverse().find((m) => m.role === 'assistant');
 
@@ -124,7 +137,7 @@ export function MechanicChatbot({
                 Mekanik AI MotoSkema
               </div>
               <div className="text-[11px] text-[#9bc4e2] truncate">
-                {BIKE_PROFILES[bikeType].label}
+                {bikeTitle}
                 {selectedPart ? ` · ${selectedPart.name.split(' (')[0]}` : ''}
                 {` · ${odometer.toLocaleString('id-ID')} km`}
               </div>

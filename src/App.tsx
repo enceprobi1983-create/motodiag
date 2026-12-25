@@ -1,6 +1,7 @@
 import {useEffect, useMemo, useState} from 'react';
 import {Box, Check, Layers, ScanLine} from 'lucide-react';
 import {AiDiagnosePanel} from './components/AiDiagnosePanel';
+import {BikeProfileBar} from './components/BikeProfileBar';
 import {Blueprint2DViewer} from './components/Blueprint2DViewer';
 import {CutawayViewer} from './components/CutawayViewer';
 import {MechanicChatbot} from './components/MechanicChatbot';
@@ -18,6 +19,7 @@ import {
 import {
   AiDiagnosisResult,
   AppSection,
+  BikeSpecProfile,
   BikeType,
   ComponentPart,
   CutawaySystem,
@@ -26,11 +28,15 @@ import {
   VisualMode,
 } from './types';
 import {
+  loadBikeSpec,
   loadBikeType,
+  loadGarage,
   loadHistory,
   loadOdometer,
   loadServices,
+  saveBikeSpec,
   saveBikeType,
+  saveGarage,
   saveHistory,
   saveOdometer,
   saveServices,
@@ -52,6 +58,9 @@ const VISUAL_MODES: Array<{id: VisualMode; label: string; icon: typeof ScanLine}
 export default function App() {
   const [section, setSection] = useState<AppSection>('diagnosa');
   const [bikeType, setBikeType] = useState<BikeType>(() => loadBikeType());
+  const [bikeSpec, setBikeSpec] = useState<BikeSpecProfile | null>(() => loadBikeSpec());
+  const [garage, setGarage] = useState<BikeSpecProfile[]>(() => loadGarage());
+  const [pendingAiQuery, setPendingAiQuery] = useState<string | null>(null);
   const [visualMode, setVisualMode] = useState<VisualMode>('xray2d');
   const [model3dSceneMode, setModel3dSceneMode] = useState<'bike' | 'engine'>('bike');
   const [cutawaySystem, setCutawaySystem] = useState<CutawaySystem>('engine');
@@ -107,6 +116,14 @@ export default function App() {
   }, [bikeType]);
 
   useEffect(() => {
+    saveBikeSpec(bikeSpec);
+  }, [bikeSpec]);
+
+  useEffect(() => {
+    saveGarage(garage);
+  }, [garage]);
+
+  useEffect(() => {
     saveOdometer(odometer);
   }, [odometer]);
 
@@ -140,6 +157,52 @@ export default function App() {
     }
   };
 
+  const handleApplyBikeSpec = (spec: BikeSpecProfile) => {
+    setBikeSpec(spec);
+    setGarage((prev) => {
+      const targetKey = `${spec.brand}|${spec.model}|${spec.year}`.toLowerCase();
+      const filtered = prev.filter(
+        (item) => `${item.brand}|${item.model}|${item.year}`.toLowerCase() !== targetKey,
+      );
+      return [spec, ...filtered].slice(0, 20);
+    });
+    if (spec.detectedType && spec.detectedType !== bikeType) {
+      handleChangeBikeType(spec.detectedType);
+    }
+    flashToast(`Spek ${spec.brand} ${spec.model} dimuat & disimpan ke database`);
+  };
+
+  const handleSelectSavedBike = (spec: BikeSpecProfile) => {
+    setBikeSpec(spec);
+    if (spec.detectedType && spec.detectedType !== bikeType) {
+      handleChangeBikeType(spec.detectedType);
+    }
+    flashToast(`Beralih ke ${spec.brand} ${spec.model}`);
+  };
+
+  const handleDeleteSavedBike = (spec: BikeSpecProfile) => {
+    const targetKey = `${spec.brand}|${spec.model}|${spec.year}`.toLowerCase();
+    setGarage((prev) =>
+      prev.filter(
+        (item) => `${item.brand}|${item.model}|${item.year}`.toLowerCase() !== targetKey,
+      ),
+    );
+  };
+
+  const handleClearBikeSpec = () => {
+    setBikeSpec(null);
+    flashToast('Profil merek/model direset ke mode umum');
+  };
+
+  const handleDiagnoseKnownIssue = (issue: string) => {
+    setPendingAiQuery(
+      bikeSpec
+        ? `Motor ${bikeSpec.brand} ${bikeSpec.model}: ${issue}. Bagaimana analisa mendalam & cara mengatasinya?`
+        : issue,
+    );
+    setSection('ai');
+  };
+
   const handleToggleSymptom = (symptomId: string) => {
     setSelectedSymptomIds((prev) =>
       prev.includes(symptomId) ? prev.filter((id) => id !== symptomId) : [...prev, symptomId],
@@ -160,11 +223,18 @@ export default function App() {
     setVisualMode('cutaway');
   };
 
+  const currentBikeLabel = bikeSpec
+    ? [bikeSpec.brand, bikeSpec.model, bikeSpec.year && bikeSpec.year !== '-' ? `(${bikeSpec.year})` : '']
+        .filter(Boolean)
+        .join(' ')
+    : undefined;
+
   const handleSavePartRecord = (part: ComponentPart) => {
     const rec: DiagnosisRecord = {
       id: `rec_${Date.now()}`,
       createdAt: new Date().toISOString(),
       bikeType,
+      bikeLabel: currentBikeLabel,
       source: rankedFaults.length > 0 ? 'gejala' : 'inspeksi',
       title: `Cek ${part.name}`,
       summary:
@@ -185,6 +255,7 @@ export default function App() {
       id: `rec_${Date.now()}`,
       createdAt: new Date().toISOString(),
       bikeType: res.bikeType,
+      bikeLabel: currentBikeLabel,
       source: 'ai',
       title: res.query.length > 52 ? `${res.query.slice(0, 52)}…` : res.query,
       summary: res.summary,
@@ -212,6 +283,7 @@ export default function App() {
         id: `rec_${Date.now()}`,
         createdAt: new Date().toISOString(),
         bikeType,
+        bikeLabel: currentBikeLabel,
         source: 'gejala',
         title: `Diagnosa Gejala (${selectedSymptomIds.length} keluhan)`,
         summary: `Fokus utama: ${rankedFaults
@@ -287,11 +359,15 @@ export default function App() {
 
   const profile = BIKE_PROFILES[bikeType];
 
+  const activeCondition = aiResult?.conditionAnimation ?? null;
+
   const renderActiveViewer = () => {
     if (visualMode === 'model3d') {
       return (
         <Motorcycle3DViewer
           bikeType={bikeType}
+          bikeSpec={bikeSpec}
+          conditionState={activeCondition}
           parts={parts}
           selectedPartId={selectedPartId}
           highlightedFaultIds={highlightedFaultIds}
@@ -316,6 +392,8 @@ export default function App() {
     return (
       <Blueprint2DViewer
         bikeType={bikeType}
+        bikeSpec={bikeSpec}
+        conditionState={activeCondition}
         parts={parts}
         selectedPartId={selectedPartId}
         highlightedFaultIds={highlightedFaultIds}
@@ -405,9 +483,11 @@ export default function App() {
             </div>
 
             <div className="hidden sm:flex items-center gap-2 text-xs text-[#9bc4e2]">
-              <span>{profile.transmissionLabel}</span>
+              <span>{bikeSpec ? bikeSpec.transmission : profile.transmissionLabel}</span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono tabular-nums">Oli {profile.oilCapacity}</span>
+              <span className="font-mono tabular-nums">
+                Oli {bikeSpec ? bikeSpec.oilCapacity : profile.oilCapacity}
+              </span>
             </div>
           </div>
 
@@ -435,6 +515,18 @@ export default function App() {
           )}
         </div>
 
+        {/* Active Motorcycle Brand/Model & Official Specs Bar */}
+        <BikeProfileBar
+          bikeType={bikeType}
+          bikeSpec={bikeSpec}
+          garage={garage}
+          onApplySpec={handleApplyBikeSpec}
+          onSelectSaved={handleSelectSavedBike}
+          onDeleteSaved={handleDeleteSavedBike}
+          onClearSpec={handleClearBikeSpec}
+          onDiagnoseKnownIssue={handleDiagnoseKnownIssue}
+        />
+
         {/* Active View */}
         {section === 'diagnosa' && (
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
@@ -447,6 +539,7 @@ export default function App() {
                 <PartDetailDrawer
                   part={selectedPart}
                   bikeType={bikeType}
+                  bikeSpec={bikeSpec}
                   activeSymptomLabels={activeSymptomLabels}
                   onBack={() => setSelectedPartId(null)}
                   onOpenCutaway={handleOpenCutaway}
@@ -522,6 +615,9 @@ export default function App() {
             <aside className="lg:col-span-5 rounded-xl border border-[rgba(148,197,255,0.18)] bg-[#10243e] flex flex-col h-[560px] lg:h-[600px] overflow-hidden">
               <AiDiagnosePanel
                 bikeType={bikeType}
+                bikeSpec={bikeSpec}
+                pendingQuery={pendingAiQuery}
+                onClearPendingQuery={() => setPendingAiQuery(null)}
                 result={aiResult}
                 historyTurns={aiTurns}
                 onResult={handleAiResult}
@@ -568,6 +664,7 @@ export default function App() {
       {/* Context-Aware Gemini Mechanic Chatbot */}
       <MechanicChatbot
         bikeType={bikeType}
+        bikeSpec={bikeSpec}
         selectedPart={selectedPart}
         activeSymptomLabels={activeSymptomLabels}
         odometer={odometer}
